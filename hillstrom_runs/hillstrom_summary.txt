@@ -1,0 +1,42 @@
+10/160 26s
+20/160 45s
+30/160 71s
+40/160 91s
+50/160 116s
+60/160 140s
+70/160 162s
+80/160 188s
+90/160 208s
+100/160 234s
+110/160 254s
+120/160 279s
+130/160 296s
+140/160 325s
+150/160 341s
+160/160 357s
+
+Hillstrom, R=40 per lam. Visit rate is the reward.
+
+lam=0: kept rows ~32,000, truth 0.1673 (se 0.0025)
+  mean error: Naive matched +0.0160  DM -0.0001  IPW +0.0001  SNIPW -0.0000  DR -0.0001  DR_fullvis +0.0000
+  DR bootstrap coverage 100%, width 0.0094; ESS 73%
+  Gamma calibrated 1.04 vs oracle 1.07
+  MSM coverage/width: G1: 100%/0.009  G1.05: 100%/0.028  G1.1: 100%/0.045  G1.15: 100%/0.061  G1.2: 100%/0.077  G1.25: 100%/0.093  G1.5: 100%/0.161  G2: 100%/0.270  G3: 100%/0.422  G5: 100%/0.596  Gcal: 100%/0.025  Gorc: 100%/0.034
+
+lam=1: kept rows ~23,765, truth 0.1667 (se 0.0025)
+  mean error: Naive matched +0.0276  DM +0.0048  IPW +0.0052  SNIPW +0.0051  DR +0.0049  DR_fullvis -0.0007
+  DR bootstrap coverage 78%, width 0.0119; ESS 59%
+  Gamma calibrated 1.58 vs oracle 2.81
+  MSM coverage/width: G1: 62%/0.012  G1.05: 100%/0.031  G1.1: 100%/0.050  G1.15: 100%/0.068  G1.2: 100%/0.085  G1.25: 100%/0.101  G1.5: 100%/0.175  G2: 100%/0.292  G3: 100%/0.452  G5: 100%/0.630  Gcal: 100%/0.196  Gorc: 100%/0.429
+
+lam=2: kept rows ~21,196, truth 0.1670 (se 0.0025)
+  mean error: Naive matched +0.0351  DM +0.0090  IPW +0.0101  SNIPW +0.0099  DR +0.0092  DR_fullvis +0.0009
+  DR bootstrap coverage 18%, width 0.0141; ESS 50%
+  Gamma calibrated 1.51 vs oracle 3.97
+  MSM coverage/width: G1: 10%/0.014  G1.05: 100%/0.035  G1.1: 100%/0.054  G1.15: 100%/0.073  G1.2: 100%/0.091  G1.25: 100%/0.108  G1.5: 100%/0.186  G2: 100%/0.308  G3: 100%/0.474  G5: 100%/0.653  Gcal: 100%/0.189  Gorc: 100%/0.577
+
+lam=4: kept rows ~19,511, truth 0.1672 (se 0.0025)
+  mean error: Naive matched +0.0372  DM +0.0117  IPW +0.0137  SNIPW +0.0131  DR +0.0118  DR_fullvis +0.0016
+  DR bootstrap coverage 15%, width 0.0163; ESS 42%
+  Gamma calibrated 1.55 vs oracle 4.94
+  MSM coverage/width: G1: 10%/0.016  G1.05: 98%/0.038  G1.1: 100%/0.058  G1.15: 100%/0.077  G1.2: 100%/0.096  G1.25: 100%/0.114  G1.5: 100%/0.194  G2: 100%/0.320  G3: 100%/0.490  G5: 100%/0.670  Gcal: 100%/0.209  Gorc: 100%/0.667

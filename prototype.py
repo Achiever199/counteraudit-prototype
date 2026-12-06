@@ -69,7 +69,7 @@ def softmax(z):
     return e / e.sum(axis=1, keepdims=True)
 
 
-def make_structure(seed=STRUCT_SEED):
+def make_structure(seed=STRUCT_SEED, nonlinear=False):
     """Fixed (seeded) policy and reward parameters shared by every run.
 
     c_a (logging-policy confounding loading) and g_a (reward loading on U)
@@ -77,13 +77,21 @@ def make_structure(seed=STRUCT_SEED):
     """
     rng = np.random.default_rng(seed)
     sign = np.where(np.arange(K) % 2 == 0, 1.0, -1.0)
-    return {
+    S = {
         "w": LOG_SCALE * rng.normal(0.0, 1.0, (D, K)),     # logging policy
         "c": sign * np.abs(rng.normal(0.0, 1.0, K)),       # U -> action
         "beta": rng.normal(0.0, 1.0, (D, K)),              # reward, context part
         "g": sign * np.abs(rng.normal(0.0, 1.0, K)),       # U -> reward
         "v": TARGET_SCALE * rng.normal(0.0, 1.0, (D, K)),  # target policy
     }
+    if nonlinear:  # extra draws come AFTER the linear ones, so linear structures are unchanged
+        S.update({"nl": True,
+                  "m": 0.7 * rng.normal(0.0, 1.0, (D, K)),    # logging: sin(x @ m)
+                  "h": 0.7 * rng.normal(0.0, 1.0, (D, K)),    # reward: tanh(x @ h)
+                  "a2": rng.normal(0.0, 1.0, K),              # amplitude of the tanh part
+                  "c2": rng.normal(0.0, 0.6, K),              # x0 * x1 interaction
+                  "tv": 0.7 * rng.normal(0.0, 1.0, (D, K))})  # target: tanh(x @ tv)
+    return S
 
 
 def simulate(lam, seed, S):
@@ -271,6 +279,22 @@ def oracle_gamma(e_true_logged, e_hat_logged):
     o_h = np.clip(e_hat_logged, lo, hi)
     o_t, o_h = o_t / (1 - o_t), o_h / (1 - o_h)
     return float(np.percentile(np.maximum(o_t / o_h, o_h / o_t), GAMMA_PCTL))
+
+
+
+def breakeven_gamma(sb, threshold, gmax=20.0, side="lower"):
+    """Smallest Gamma at which the bootstrap bound interval reaches `threshold`
+    (lower end <= threshold if side="lower"). Returns gmax if never reached,
+    1.0 if even Gamma=1 already reaches it. Needs no truth and no calibration."""
+    f = (lambda g: msm_boot_interval(sb, g)[0] <= threshold) if side == "lower" else (lambda g: msm_boot_interval(sb, g)[1] >= threshold)
+    if f(1.0): return 1.0
+    if not f(gmax): return gmax
+    lo, hi = 1.0, gmax
+    for _ in range(18):
+        mid = 0.5 * (lo + hi)
+        if f(mid): hi = mid
+        else: lo = mid
+    return hi
 
 
 def wilson(k, n, z=1.959964):

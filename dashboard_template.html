@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CounterAudit | Audit the score before you ship the policy</title>
+<style>
+:root{--navy:#0b1120;--navy2:#131c33;--bg:#f5f6fa;--panel:#fff;--soft:#eceff5;--ink:#10151f;--mut:#566074;--line:#dfe3ec;--naive:#c2410c;--robust:#2f5bd3;--bound:#0e8f80;--truth:#10151f;--ring:#2f5bd3}
+:root[data-theme=dark]{--bg:#0d1220;--panel:#151c2f;--soft:#1d2640;--ink:#eef1f7;--mut:#9aa5ba;--line:#27304a;--naive:#e8772a;--robust:#6c92f5;--bound:#1faf9e;--truth:#f4f5f8;--ring:#8aa8ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+/* nav */
+.nav{position:sticky;top:0;z-index:40;background:rgba(11,17,32,.92);backdrop-filter:blur(10px);color:#eef1f7;border-bottom:1px solid rgba(255,255,255,.08)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:780;font-size:19px;letter-spacing:-.02em}
+.nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:#b4bdd0}.nav .links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:10px 20px;font-weight:650;font-size:15px;border:1.5px solid transparent;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}.btn.pri{background:#fff;color:#0b1120}.btn.ghost{border-color:rgba(255,255,255,.35);color:#fff}
+.nav .btn{padding:8px 16px;white-space:nowrap}@media(max-width:520px){.nav .btn{display:none}.logo{font-size:17px}}
+.tbtn{background:none;border:1px solid rgba(255,255,255,.25);color:#cfd6e6;border-radius:999px;padding:6px 12px;font-size:13px}
+@media(max-width:860px){.nav .links{display:none}.nav .wrap{justify-content:space-between}}
+/* hero */
+.hero{background:var(--navy);color:#eef1f7;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:54px;align-items:center;padding-top:76px;padding-bottom:70px}
+.hero h1{font-size:clamp(38px,5.4vw,66px);line-height:1.02;letter-spacing:-.04em;margin:0 0 22px;font-weight:800}
+.hero p.lead{font-size:19px;color:#b4bdd0;margin:0 0 30px;max-width:34em}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .badge{display:inline-block;font-size:14px;color:#b4bdd0;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 13px;margin-bottom:22px}
+.ruler{background:var(--navy2);border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:26px 24px 18px}
+.ruler h3{margin:0 0 2px;font-size:15px;color:#b4bdd0;font-weight:600}
+.ruler .big{font-size:15px;color:#8f9ab2;margin:0 0 6px}
+.ruler svg text{fill:#eef1f7}.ruler svg .m{fill:#8f9ab2}
+.mk{transition:transform 1.3s cubic-bezier(.2,.8,.2,1)}
+@media(max-width:940px){.hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:48px;gap:34px}}
+.ticks{height:14px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 16px);opacity:.5}
+/* stat band */
+.stats{background:var(--navy);color:#eef1f7;border-top:1px solid rgba(255,255,255,.08)}
+.stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.stat{padding:26px 22px 30px;border-left:1px solid rgba(255,255,255,.1)}.stat:first-child{border-left:0;padding-left:0}
+.stat b{display:block;font-size:clamp(30px,3.6vw,46px);letter-spacing:-.03em;line-height:1.1}.stat span{color:#b4bdd0;font-size:15px}
+@media(max-width:760px){.stats .wrap{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(3){border-left:0;padding-left:0}}
+/* sections */
+section.blk{padding:84px 0}section.alt{background:var(--panel)}
+.kicker{font-size:15px;color:var(--bound);font-weight:700;margin:0 0 10px}
+h2{font-size:clamp(28px,3.6vw,44px);line-height:1.08;letter-spacing:-.03em;margin:0 0 14px;font-weight:780;max-width:18em}
+.sub{color:var(--mut);font-size:18px;max-width:40em;margin:0 0 38px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 22px 20px}
+section.alt .card{background:var(--bg)}
+.card h3{margin:14px 0 4px;font-size:19px;letter-spacing:-.01em}.card p{margin:0;color:var(--mut);font-size:16px}
+.card svg{width:100%;height:auto;display:block}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;position:relative}
+.step{padding:0 22px 0 0;position:relative}
+.step .dot{width:46px;height:46px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:750;margin-bottom:16px;position:relative;z-index:1}
+.step:not(:last-child)::before{content:"";position:absolute;top:22px;left:46px;right:0;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px)}
+.step h3{margin:0 0 4px;font-size:19px}.step p{margin:0;color:var(--mut);font-size:16px}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:26px}.step:not(:last-child)::before{display:none}}
+/* app panel */
+.app{background:var(--panel);border:1px solid var(--line);border-radius:26px;overflow:hidden;display:grid;grid-template-columns:290px minmax(0,1fr)}
+.app aside{background:var(--soft);padding:24px 22px;display:flex;flex-direction:column;gap:20px}
+.app aside h4{margin:0 0 8px;font-size:14px;color:var(--mut);font-weight:650}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 13px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:650}
+.verdict{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:auto}
+.verdict .row{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:4px 0}.verdict b{font-variant-numeric:tabular-nums}
+.verdict .call{margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}.verdict .call strong{display:block;font-size:20px;color:var(--ink);letter-spacing:-.01em}
+.main{padding:22px 28px 26px;min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.tabs button{background:none;border:0;padding:10px 16px;font-size:16px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+.pane{display:none}.pane.on{display:block}
+.pane h3{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;line-height:1.25}
+.cap{color:var(--mut);font-size:15px;margin:0 0 10px;max-width:60ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:0 0 6px;color:var(--mut)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px}
+.take{margin:12px 0 0;padding:12px 16px;border-left:4px solid var(--ink);background:var(--soft);border-radius:0 12px 12px 0;font-size:16px;max-width:62ch}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.app aside{flex-direction:row;flex-wrap:wrap}.verdict{margin-top:0;flex:1 1 240px}}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--ink);font-size:13px;font-family:inherit}svg .m{fill:var(--mut)}svg .b{font-weight:650}
+details.tv{margin:8px 0 0;font-size:14px}details.tv summary{cursor:pointer;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 4px}th{text-align:left;color:var(--mut);font-weight:600;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right;padding-right:0;padding-left:10px}tr.hl td{font-weight:700}.tw{overflow-x:auto}
+.bars .row{display:grid;grid-template-columns:230px 1fr 60px;gap:14px;align-items:center;margin:14px 0}.bars .track{height:26px;background:var(--soft);border-radius:8px;overflow:hidden}.bars .fill{height:100%}.bars b{font-size:20px}
+@media(max-width:620px){.bars .row{grid-template-columns:1fr 56px}.bars .row .nm{grid-column:1/-1}}
+.gauge{display:grid;grid-template-columns:minmax(0,230px) 1fr 70px;gap:14px;align-items:center;margin:16px 0}
+.gtrack{position:relative;height:16px;border-radius:8px;display:flex;overflow:hidden}.gtrack i{display:block;height:100%}
+.gmark{position:absolute;top:-5px;width:6px;height:26px;border-radius:3px;background:var(--ink);transform:translateX(-3px)}
+.gauge b{font-size:22px;text-align:right;letter-spacing:-.02em}
+@media(max-width:700px){.gauge{grid-template-columns:1fr 60px}.gauge .gl{grid-column:1/-1}}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start}@media(max-width:960px){.two{grid-template-columns:minmax(0,1fr)}}
+.lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}.mini>div{padding:14px 4px 0;border-top:3px solid var(--ink)}.mini b{display:block;font-size:26px;letter-spacing:-.02em}.mini span{font-size:14px;color:var(--mut);display:block;line-height:1.4}@media(max-width:700px){.mini{grid-template-columns:minmax(0,1fr)}}
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}.b1{grid-column:span 12}.b2{grid-column:span 5}.b3{grid-column:span 7}.b4{grid-column:span 12}
+@media(max-width:900px){.b2,.b3{grid-column:span 12}}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:6px;background:var(--soft);color:var(--ink)}
+.bento .card h3{margin:10px 0 4px;font-size:21px;letter-spacing:-.015em}.bento .card>p{margin:0 0 14px;max-width:62ch}
+.lim .card h3{font-size:18px;margin:12px 0 4px}.ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--soft);font-weight:800}
+footer{background:var(--navy);color:#b4bdd0;padding:48px 0 40px;font-size:15px}footer b{color:#fff}footer .wrap{display:flex;flex-wrap:wrap;gap:18px 40px;justify-content:space-between}
+#tip{position:fixed;pointer-events:none;z-index:60;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:8px;font-size:14px;max-width:290px;line-height:1.4;opacity:0}
+@media(prefers-reduced-motion:reduce){.mk{transition:none}html{scroll-behavior:auto}}
+@media print{.nav{position:static}}
+</style></head><body>
+<header class="nav"><div class="wrap"><a class="logo" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 20V6M3 13h20M23 8v10M10 9v8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="16.5" cy="13" r="2.6" fill="#1faf9e"/></svg>CounterAudit</a>
+<nav class="links" aria-label="Sections"><a href="#problem">Problem</a><a href="#how">How it works</a><a href="#explorer">Explorer</a><a href="#stress">Stress tests</a><a href="#real">Real data</a><a href="#limits">Limits</a></nav>
+<button class="tbtn" id="theme" aria-label="Toggle theme">Dark</button><a class="btn pri" href="#explorer">Open explorer</a></div></header>
+<main id="top">
+<section class="hero"><div class="wrap"><div><span class="badge">Perceptron Hackathon 2026 · Round 2</span>
+<h1>Audit the score before you ship the policy.</h1>
+<p class="lead">CounterAudit checks what logs of an old decision policy really say about a new one, and how far a hidden factor could bend that answer.</p>
+<div class="cta"><a class="btn pri" href="#explorer">Open the explorer</a><a class="btn ghost" href="#how">How it works</a></div></div>
+<div class="ruler"><h3>Same logs, three answers</h3><p class="big" id="rulerCap"></p><div id="ruler"></div><p class="big" id="rulerGap" style="margin:4px 0 6px"></p></div></div><div class="ticks"></div></section>
+<section class="stats"><div class="wrap" id="stats"></div></section>
+
+<section class="blk" id="problem"><div class="wrap"><p class="kicker">The problem</p><h2>A policy can look great in the logs and still be worse.</h2><p class="sub">Logs only show what the old policy chose to try. If something unseen shaped those choices, the new policy gets credit it did not earn.</p>
+<div class="three" id="illus">
+<div class="card"><svg viewBox="0 0 320 170" role="img" aria-label="Users on the left, actions on the right, arrows between them"><g id="i1"></g></svg><h3>The old policy picks</h3><p>Each user is shown one action. We only see that action's result.</p></div>
+<div class="card"><svg viewBox="0 0 320 170" role="img" aria-label="A hidden cloud influences both the user and the choice"><g id="i2"></g></svg><h3>Something unseen steers it</h3><p>A hidden factor affects who gets which action, and how they respond.</p></div>
+<div class="card"><svg viewBox="0 0 320 170" role="img" aria-label="Bars comparing naive, doubly robust and true values"><g id="i3"></g></svg><h3>So the score is off</h3><p>The naive reading overshoots. Pick a case in the explorer to see the gap.</p></div></div></div></section>
+
+<section class="blk alt" id="how"><div class="wrap"><p class="kicker">How it works</p><h2>Four steps from logs to a decision.</h2><p class="sub">Each step has a number you can check, because every test runs on data where we know the truth.</p>
+<div class="flow">
+<div class="step"><div class="dot">1</div><h3>Estimate</h3><p>Doubly robust value of the new policy from old logs.</p></div>
+<div class="step"><div class="dot">2</div><h3>Calibrate</h3><p>Size the safety margin Γ from covariates we can see.</p></div>
+<div class="step"><div class="dot">3</div><h3>Bound</h3><p>Give the range of values that margin allows.</p></div>
+<div class="step"><div class="dot">4</div><h3>Decide</h3><p>Report the Γ at which deploy flips to keep.</p></div></div></div></section>
+
+<section class="blk" id="explorer"><div class="wrap"><p class="kicker">Explorer</p><h2>Change the world. Watch the audit respond.</h2><p class="sub">Every case below was simulated 100 to 200 times with the true answer known.</p>
+<div class="app"><aside>
+<div><h4>Hidden factor strength (λ)</h4><div class="seg" id="sl" role="group" aria-label="Hidden factor strength"></div></div>
+<div><h4>Retraining cycles</h4><div class="seg" id="sc" role="group" aria-label="Retraining cycles"></div></div>
+<div><h4>Logged rounds</h4><div class="seg" id="sn" role="group" aria-label="Logged rounds"></div></div>
+<div class="verdict" id="verdict"></div></aside>
+<div class="main"><div class="tabs" role="tablist" id="tabs1"><button role="tab" data-p="p1" aria-selected="true">Estimates</button><button role="tab" data-p="p2" aria-selected="false">Intervals</button><button role="tab" data-p="p3" aria-selected="false">Safety margin</button><button role="tab" data-p="p4" aria-selected="false">Decision</button></div>
+<div class="pane on" id="p1"><h3 id="h1"></h3><p class="cap">Dots are averages over 200 datasets, thin lines show run-to-run spread, the black line is the truth.</p><div class="legend"><span><i style="background:var(--naive)"></i>Naive</span><span><i style="background:var(--robust)"></i>Corrected</span></div><div id="c1"></div><details class="tv" id="tv1"><summary>Table view</summary></details><p class="take" id="w1"></p></div>
+<div class="pane" id="p2"><h3 id="h2"></h3><p class="cap">A 95% interval should hold the truth in about 95 of 100 runs (dashed line).</p><div class="legend"><span><i style="background:var(--robust)"></i>Bootstrap interval</span><span><i style="background:var(--bound)"></i>Safety-margin bound</span></div><div id="c2"></div><details class="tv" id="tv2"><summary>Table view</summary></details><p class="take" id="w2"></p></div>
+<div class="pane" id="p3"><h3 id="h3"></h3><p class="cap">Γ is how far a hidden factor may tilt the odds of an action being shown. 20,000 rounds, 100 runs.</p><div class="legend"><span><i style="background:var(--bound)"></i>Bound</span><span><i style="background:var(--ink)"></i>Γ we calibrated</span><span><i style="background:var(--robust)"></i>Γ the hidden factor implies (shown when under 50)</span></div><div id="c3"></div><details class="tv" id="tv3"><summary>Table view</summary></details><p class="take" id="w3"></p></div>
+<div class="pane" id="p4"><h3 id="h4"></h3><p class="cap">Deploy the new policy or keep the old one? Share of 100 runs with the right call.</p><div class="bars" id="c4"></div><p class="take" id="w4"></p></div></div></div></div></section>
+
+<section class="blk alt" id="stress"><div class="wrap"><p class="kicker">Stress tests</p><h2>We tried to break it.</h2><p class="sub">Four checks on how far the audit can be trusted.</p>
+<div class="app" style="grid-template-columns:minmax(0,1fr)"><div class="main"><div class="tabs" role="tablist" id="tabs2"><button role="tab" data-p="q1" aria-selected="true">Feedback loop</button><button role="tab" data-p="q2" aria-selected="false">Tighter bounds</button><button role="tab" data-p="q3" aria-selected="false">Heavy weights</button><button role="tab" data-p="q4" aria-selected="false">Nonlinear world</button></div>
+<div class="pane on" id="q1"><h3 id="h5"></h3><p class="cap">3 and 10 retraining cycles, 20,000 rounds, 60 runs each. "Held" means our Γ was at least as large as the Γ the hidden factor implied. Uses the λ chosen in the explorer.</p><div id="abl"></div></div>
+<div class="pane" id="q2"><h3>Narrower bounds cost safety.</h3><p class="cap">Each point is one rule for picking Γ, over 15 random simulator setups. Up is safer, left is narrower. Outcome-model bounds are 2.4 times narrower at the same Γ but need a larger Γ, so the net gain is near 30%.</p><div class="legend"><span><i style="background:var(--bound)"></i>Standard</span><span><i style="background:var(--robust)"></i>Outcome-model</span></div><div id="c6"></div><div id="t6"></div></div>
+<div class="pane" id="q4"><h3 id="h9"></h3><p class="cap">Same pipeline, 15 random setups, 5 runs each, 10,000 rounds, 0 and 3 retraining cycles. The nonlinear world adds tanh and sin terms, a product of two covariates, and a hidden factor that interacts with the context and enters squared. Ridge and logistic models are misspecified there on purpose. The gradient-boosted models can fit the curves.</p><div id="nl"></div></div>
+<div class="pane" id="q3"><h3>Heavy weights get a warning.</h3><p class="cap">Effective sample size (ESS) as a share of all rows. Above 10% is fine, below 2% we say not to trust the intervals.</p><div id="k7"></div></div></div></div></div></section>
+
+<section class="blk" id="real"><div class="wrap"><p class="kicker">Real data</p><h2>We pointed it at 12 million real clicks.</h2><p class="sub">Open Bandit is a public log from a fashion retailer. Three tests, each with a known answer. The estimators hold up. Nothing here could make a bound fail, so we do not count it as proof for the bounds.</p>
+<div class="bento">
+<div class="card b1"><span class="tag">Test 1</span><h3>Can it predict a policy it never saw?</h3><p>Estimators read only random logs and predict what Thompson Sampling earned. Percentages show the miss against the observed click rate.</p><div id="r1"></div></div>
+<div class="card b2"><span class="tag">Test 2</span><h3>Real propensities break the bootstrap</h3><p>Of every 100 logged rows, how many do real work (ESS), and how often the 95% interval holds the truth.</p><div id="r2"></div></div>
+<div class="card b3"><span class="tag">Test 3</span><h3>Plant a hidden factor</h3><p>We bend random logs by a hidden score of strength λ. Coverage of the bootstrap interval with true propensities, by strength.</p><div id="r3"></div></div>
+<div class="card b4"><span class="tag">Bounds</span><h3>The bounds cover, and they are wide</h3><p>Average width of the safety-margin bound at each Γ, against the value being estimated (dashed line).</p><div id="r4"></div></div></div>
+<div class="card" style="grid-column:1/-1"><span class="tag">Test 4 · Hillstrom emails</span><h3>Real randomized data, hidden factor planted, bounds checked against the truth</h3>
+<p>64,000 customers, emails assigned at random, so the true value of a policy is known. We bent the logs with a hidden score built from recency and purchase history, then audited with only the visible columns (40 repeats per row).</p>
+<div class="tw"><table><thead><tr><th>Hidden strength</th><th>DR error</th><th>Plain DR interval holds truth</th><th>Γ=1.05 holds / width</th><th>Calibrated Γ (≈1.5) holds / width</th><th>Break-even Γ*</th></tr></thead><tbody>
+<tr><td>0 (none)</td><td>−0.0001</td><td>100%</td><td>–</td><td>100% / 0.025</td><td>1.10</td></tr>
+<tr><td>1</td><td>+0.005</td><td>78%</td><td>100% / 0.031</td><td>100% / 0.196</td><td>1.15</td></tr>
+<tr><td>2</td><td>+0.009</td><td>18%</td><td>100% / 0.035</td><td>100% / 0.189</td><td>1.19</td></tr>
+<tr><td>4</td><td>+0.012</td><td>15%</td><td>98% / 0.038</td><td>100% / 0.209</td><td>1.21</td></tr></tbody></table></div>
+<p><b>Read it this way.</b> The usual interval is fooled by hidden confounding. The Γ bounds hold in every case. The calibrated bound is about 10 times wider than the real error, because here the true confounding was mild (Γ≈1.05 was enough). A single Γ cannot be right for every dataset, so the audit reports the break-even Γ*: the recommendation "better than the logged average" survives hidden confounding up to Γ* (1.1 to 1.2 here), and the policy was truly better in every run. Γ=1.05 was picked looking at the truth, so it is a diagnostic, not a rule.</p></div>
+<details class="tv" id="t8" style="margin-top:14px"><summary>Numbers behind these charts</summary></details></div></section>
+
+<section class="blk alt" id="limits"><div class="wrap"><p class="kicker">Limits</p><h2>What we have not shown.</h2><p class="sub">Judges will ask. Here is what we already know.</p>
+<div class="lim">
+<div class="card"><h3>The simulator is ours</h3><p>Findings held in 15 random setups, and again in a nonlinear version with flexible models (calibrated Γ covered in 15 of 15). Exceptions: fixed Γ = 1.5 (13 of 15) and tighter epoch-aware bounds (2 of 15 under-covered at λ = 1).</p></div>
+<div class="card"><h3>Bounds are a curve, not an interval</h3><p>With rare clicks the width grows roughly with Γ squared. On real data it was about twice the value at Γ = 1.5.</p></div>
+<div class="card"><h3>Real data did not test the bounds</h3><p>Even a planted hidden factor up to λ = 8 left the naive estimate unbiased, because user features barely predict clicks.</p></div>
+<div class="card"><h3>The hidden factor is strong</h3><p>It is far stronger than any observed covariate, so the calibration assumption mostly fails. Our margin is safe but wider than needed.</p></div>
+<div class="card"><h3>Different period</h3><p>The Open Bandit value we compare against comes from a different logging period.</p></div></div></div></section>
+</main>
+<footer><div class="wrap"><div><b>CounterAudit</b><br>Coverage-audited off-policy evaluation with calibrated confounding bounds under policy feedback loops.</div><div><b>Team NeuroNexus</b><br>Akash Sikarwar, Adhrav Rai, Divit Razdan<br>MMMUT Gorakhpur</div><div><b>Code</b><br>github.com/Achiever199/counteraudit-prototype</div></div></footer>
+<div id="tip"></div>
+<script>
+
+const D=/*DATA*/null;
+const LAM=[0,0.5,1,2],CYC=[0,3,10],NS=[2000,20000];let S={l:1,c:3,n:20000};
+const NAMES={"Naive matched":"Naive: matched rounds only","Post-period mean":"Naive: average after update","DM":"Direct method (model only)","IPW":"Reweighting (IPW)","SNIPW":"Reweighting, normalised","DR":"Doubly robust"};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $=id=>document.getElementById(id);
+const p0=v=>Math.round(v*100)+"%",sg=v=>(v>=0?"+":"−")+Math.abs(v).toFixed(2);
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}"${o.a?` text-anchor="${o.a}"`:""}${o.c?` class="${o.c}"`:""}${o.f?` fill="${o.f}"`:""}>${t}</text>`;
+const tipAttr=t=>` data-tip="${t.replace(/"/g,"&quot;")}"`;
+function seg(id,vals,key,fmt){const el=$(id);el.innerHTML="";vals.forEach(v=>{const b=document.createElement("button");b.textContent=fmt?fmt(v):v;b.setAttribute("aria-pressed",S[key]===v);b.onclick=()=>{S[key]=v;render()};el.appendChild(b)})}
+function table(h,rows){return `<div class="tw"><table><tr>${h.map((x,i)=>`<th class="${i?"r":""}">${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map((x,i)=>`<td class="${i?"r num":""}">${x}</td>`).join("")}</tr>`).join("")}</table></div>`}
+function tv(id,h,rows){const d=$(id);d.querySelectorAll(".tw").forEach(t=>t.remove());d.insertAdjacentHTML("beforeend",table(h,rows))}
+const cell=()=>D.cells[`${S.l}|${S.c}|${S.n}`];
+function W(id){return Math.max(320,$(id).clientWidth||640)}
+function open(id,w,h,inner){$(id).innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="chart">${inner}</svg>`}
+
+function c1(){const C=cell(),w=W("c1"),narrow=w<560,L=narrow?150:196,R=narrow?52:96,ks=["Naive matched","Post-period mean","DM","IPW","SNIPW","DR"],rh=44,H=ks.length*rh+70;
+ const ok=ks.filter(k=>C.est[k]&&C.est[k].mean!=null);const vals=ok.flatMap(k=>[C.est[k].mean-C.est[k].sd,C.est[k].mean+C.est[k].sd]).concat([C.truth]);
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.12||.1;lo-=pad;hi+=pad;const X=v=>L+(v-lo)/(hi-lo)*(w-L-R);let s="";
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;s+=`<line x1="${X(v)}" x2="${X(v)}" y1="30" y2="${H-26}" stroke="${css('--line')}"/>`+T(X(v),H-8,v.toFixed(2),{a:"middle",c:"m num"})}
+ s+=T(w-R+8,22,"Error",{c:"m b"});
+ ks.forEach((k,i)=>{const y=52+i*rh,e=C.est[k],naive=i<2,col=naive?css('--naive'):css('--robust');
+  s+=T(4,y+4,NAMES[k]);
+  if(!e||e.mean==null){s+=T(X(C.truth),y+4,"not defined here",{c:"m"});return}
+  s+=`<g${tipAttr(`${NAMES[k]}: average ${e.mean.toFixed(3)}, spread ±${e.sd.toFixed(3)}; truth ${C.truth.toFixed(3)}`)}><rect x="0" y="${y-18}" width="${w}" height="36" fill="transparent"/><line x1="${X(e.mean-e.sd)}" x2="${X(e.mean+e.sd)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="3" opacity=".45"/><circle cx="${X(e.mean)}" cy="${y}" r="7" fill="${col}" stroke="${css('--panel')}" stroke-width="2"/></g>`+T(w-R+8,y+4,sg(e.mean-C.truth),{c:"b num",f:col})});
+ s+=`<line x1="${X(C.truth)}" x2="${X(C.truth)}" y1="28" y2="${H-26}" stroke="${css('--truth')}" stroke-width="2.5"/>`+T(Math.min(X(C.truth)+7,w-R-110),24,"True value "+C.truth.toFixed(2),{c:"b"});
+ open("c1",w,H,s);
+ const n=C.est["Naive matched"],d=C.est.DR;
+ $("h1").textContent=`The naive estimate is off by ${sg(n.mean-C.truth)} and the doubly robust one by ${sg(d.mean-C.truth)}`;
+ const de=Math.abs(d.mean-C.truth),ne=Math.abs(n.mean-C.truth);$("w1").textContent=de<.1*Math.max(ne,.01)+.02?"Here the corrected methods land close to the truth.":"The corrected methods get closer but stay off. Correcting an estimate cannot remove a hidden factor, so the next sections measure how much it could matter.";
+ tv("tv1",["Method","Average estimate","Error vs truth"],ks.filter(k=>C.est[k]&&C.est[k].mean!=null).map(k=>[NAMES[k],C.est[k].mean.toFixed(3),sg(C.est[k].mean-C.truth)]))}
+
+function c2(){const C=cell(),cv=C.cov,w=W("c2"),narrow=w<560,L=narrow?150:210,R=narrow?104:160,rh=40;
+ const ms=[["DM boot","Direct method","bs"],["IPW boot","Reweighting (IPW)","bs"],["SNIPW boot","Reweighting, normalised","bs"],["DR boot","Doubly robust","bs"],["SNIPW MSM G=1.5","Bound, Γ = 1.5","b"],["SNIPW MSM G=3","Bound, Γ = 3","b"],["SNIPW MSM Gcal","Bound, calibrated Γ","b"]].filter(m=>cv[m[0]]);
+ const H=ms.length*rh+64;const X=v=>L+v*(w-L-R);let s="";
+ (narrow?[0,.5,1]:[0,.25,.5,.75,1]).forEach(v=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="28" y2="${H-26}" stroke="${css('--line')}"/>`+T(X(v),H-8,Math.round(v*100)+"%",{a:"middle",c:"m num"}));
+ s+=T(w-4,22,"Interval width",{a:"end",c:"m b"});
+ ms.forEach((m,i)=>{const d=cv[m[0]],y=48+i*rh,col=m[2]==="b"?css('--bound'):css('--robust');
+  s+=T(4,y+4,m[1])+`<g${tipAttr(`${m[1]}: contains the truth in ${p0(d.cov)} of runs (95% range ${p0(d.lo)} to ${p0(d.hi)}); average width ${d.w.toFixed(2)}`)}><rect x="0" y="${y-17}" width="${w}" height="34" fill="transparent"/><rect x="${X(0)}" y="${y-10}" width="${Math.max(X(d.cov)-X(0),2)}" height="20" fill="${col}" rx="4"/><line x1="${X(d.lo)}" x2="${X(d.hi)}" y1="${y}" y2="${y}" stroke="${css('--ink')}" stroke-width="2"/></g>`+T(X(1)+10,y+4,p0(d.cov),{c:"b num"})+T(w-4,y+4,d.w.toFixed(2),{a:"end",c:"m num"})});
+ s+=`<line x1="${X(.95)}" x2="${X(.95)}" y1="28" y2="${H-26}" stroke="${css('--truth')}" stroke-dasharray="5 4" stroke-width="1.8"/>`+T(X(.95),20,"95% target",{a:"end",c:"b"});
+ open("c2",w,H,s);
+ $("h2").textContent=`The bootstrap interval for the doubly robust estimate holds the truth in ${p0(cv["DR boot"].cov)} of runs, and the safety-margin bound in ${p0(cv["SNIPW MSM Gcal"].cov)}`;
+ $("w2").textContent="A bootstrap interval only captures random noise. When a hidden factor is at work it can be narrow and still miss. The bound is wider because it allows for that.";
+ tv("tv2",["Interval","Contains truth","Average width"],ms.map(m=>[m[1],p0(cv[m[0]].cov),cv[m[0]].w.toFixed(2)]))}
+
+function c3(){const sw=D.sweep[`${S.l}|${S.c}`],C=D.cells[`${S.l}|${S.c}|20000`],w=W("c3"),narrow=w<560,L=narrow?44:60,R=16,gs=sw.gamma,X=g=>L+Math.log(g)/Math.log(50)*(w-L-R);
+ const H1=150,top1=34,H2=130,top2=top1+H1+42,Htot=top2+H2+40;let s="";
+ const Y1=v=>top1+H1-v*H1,wmax=Math.max(...sw.w),Y2=v=>top2+H2-v/wmax*H2;
+ [0,.5,1].forEach(v=>s+=`<line x1="${L}" x2="${w-R}" y1="${Y1(v)}" y2="${Y1(v)}" stroke="${css('--line')}"/>`+T(L-8,Y1(v)+4,Math.round(v*100)+"%",{a:"end",c:"m num"}));
+ s+=`<line x1="${L}" x2="${w-R}" y1="${Y1(.95)}" y2="${Y1(.95)}" stroke="${css('--truth')}" stroke-dasharray="4 4" opacity=".6"/>`+T(L+4,top1-12,"Share of runs where the bound contains the truth",{c:"m b"});
+ [0,.5,1].forEach(v=>s+=`<line x1="${L}" x2="${w-R}" y1="${Y2(v*wmax)}" y2="${Y2(v*wmax)}" stroke="${css('--line')}"/>`+T(L-8,Y2(v*wmax)+4,(v*wmax).toFixed(1),{a:"end",c:"m num"}));
+ s+=T(L+4,top2-12,"Average width of the bound (wider = says less)",{c:"m b"});
+ gs.filter(g=>[1,1.5,2,3,5,10,20,50].includes(g)).forEach(g=>s+=T(X(g),Htot-22,g,{a:"middle",c:"m num"}));s+=T((L+w-R)/2,Htot-4,"Γ, the safety margin (log scale)",{a:"middle",c:"m"});
+ const mk=(arr,Y,fmt)=>`<polyline fill="none" stroke="${css('--bound')}" stroke-width="3" points="${gs.map((g,i)=>X(g)+","+Y(arr[i])).join(" ")}"/>`+gs.map((g,i)=>`<circle cx="${X(g)}" cy="${Y(arr[i])}" r="5" fill="${css('--bound')}" stroke="${css('--panel')}" stroke-width="2"${tipAttr(`Γ = ${g}: ${fmt(i)}`)}/>`).join("");
+ s+=mk(sw.cov,Y1,i=>`bound contains the truth in ${p0(sw.cov[i])} of runs, average width ${sw.w[i].toFixed(2)}`)+mk(sw.w,Y2,i=>`bound contains the truth in ${p0(sw.cov[i])} of runs, average width ${sw.w[i].toFixed(2)}`);
+ const gc=C.gamma.cal,go=C.gamma.oracle;
+ [[gc,css('--ink'),"calibrated "+gc.toFixed(1),"6 4"],[go,css('--robust'),"hidden factor "+go.toFixed(1),"2 3"]].forEach(([g,c,t,d],i)=>{if(g>1&&g<=50)s+=`<line x1="${X(g)}" x2="${X(g)}" y1="${top1}" y2="${top2+H2}" stroke="${c}" stroke-width="2" stroke-dasharray="${d}"/>`+T(X(g)+(i?-5:5),top2+H2-6-(i?14:0),t,{a:i?"end":"start",f:c,c:"b"})});
+ open("c3",w,Htot,s);
+ const first=gs.find((g,i)=>sw.cov[i]>=.95);
+ $("h3").textContent=first?`Bounds reach 95% coverage at Γ = ${first}; our calibration picked Γ = ${gc.toFixed(2)}`:`Within the tested range the bound never reached 95% coverage here`;
+ $("w3").textContent=`In this simulator the hidden factor implies a Γ of about ${go.toFixed(1)}. The audit reports the whole curve instead of one number, so a reader can ask which Γ would flip the decision and whether a hidden factor that strong is believable.`;
+ tv("tv3",["Γ","Coverage","Average width"],gs.map((g,i)=>[g,p0(sw.cov[i]),sw.w[i].toFixed(2)]))}
+
+function c4(){const d=D.decision[`${S.l}|${S.c}`],row=(n,v,c)=>`<div class="row"><div class="nm">${n}</div><div class="track"><div class="fill" style="width:${v*100}%;background:${c}"></div></div><b class="num">${p0(v)}</b></div>`;
+ $("c4").innerHTML=row("Naive matched-action average",d.naive_ok,"var(--naive)")+row("Doubly robust estimate",d.dr_ok,"var(--robust)");
+ $("h4").textContent=`The naive method makes the right deploy or keep call in ${p0(d.naive_ok)} of runs, the doubly robust one in ${p0(d.dr_ok)}`;
+ $("w4").textContent=`The right call here is to ${d.true_deploy>.5?"deploy the new policy":"keep the old policy"} (${p0(d.true_deploy)} of runs favour deploying). The decision would flip at a Γ of about ${d.gstar.toFixed(2)}, and our calibrated Γ is ${d.gcal.toFixed(2)}. We report the flip point, but it did not reliably separate right calls from wrong ones.`}
+
+function abl(){const l=S.l===0?0:1,rows=D.abl.filter(r=>r.lam===l),nm={base:"Standard pooled propensity",nocross:"No cross-fitting",floor05:"Weight clipping (floor 0.05)",floor10:"Weight clipping (floor 0.10)",epoch_int:"Epoch-aware propensity"};
+ const bs=rows.find(r=>r.variant==="base"),ep=rows.find(r=>r.variant==="epoch_int");$("h5").textContent=`The calibration assumption held in ${p0(bs.ok)} of runs with the standard propensity model and ${p0(ep.ok)} with the epoch-aware one`;
+ $("abl").innerHTML=`<p class="how" style="margin:0 0 4px">Hidden factor λ = ${l}${S.l!==l?" (we ran this check at 0 and 1 only)":""}. The epoch-aware model also sees which retraining round each row came from.</p>`+
+ table(["Variant","Average error","Bound covers","Average width","Γ calibrated / needed","Assumption held"],rows.map(r=>[nm[r.variant],sg(r.bias),p0(r.gcal_cov),r.wcal.toFixed(2),`${r.gcal.toFixed(1)} / ${r.gorc.toFixed(1)}`,p0(r.ok)]));
+ [...$("abl").querySelectorAll("tr")].forEach((tr,i)=>{if(rows[i-1]&&rows[i-1].variant==="epoch_int")tr.className="hl"})}
+
+function c6(){const R=D.db,w=W("c6"),narrow=w<560,L=narrow?44:60,Rr=20,H=330,X=v=>L+v/4*(w-L-Rr),Y=c=>278-(c-.5)/.5*236;let s="";
+ [.5,.75,1].forEach(v=>s+=`<line x1="${L}" x2="${w-Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--line')}"/>`+T(L-8,Y(v)+4,p0(v),{a:"end",c:"m num"}));
+ s+=`<line x1="${L}" x2="${w-Rr}" y1="${Y(.95)}" y2="${Y(.95)}" stroke="${css('--truth')}" stroke-dasharray="4 4" opacity=".6"/>`;
+ [0,1,2,3,4].forEach(v=>s+=T(X(v),302,v,{a:"middle",c:"m num"}));s+=T((L+w-Rr)/2,322,"Median interval width (further left = narrower)",{a:"middle",c:"m"});
+ [["plain","var(--bound)",0],["dr","var(--robust)",1]].forEach(([k,col,j])=>{const c=css(col.slice(4,-1));const pts=R.map(r=>[X(r[k+"_w"]),Y(r[k+"_cov"]),r]).sort((a,b)=>a[0]-b[0]);
+  s+=`<polyline fill="none" stroke="${c}" stroke-width="2.5" opacity=".6" points="${pts.map(p=>p[0]+","+p[1]).join(" ")}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="${c}" stroke="${css('--panel')}" stroke-width="2"${tipAttr(`${k==="dr"?"Outcome-model":"Standard"} bound, ${p[2].lab}: contains truth in ${p0(p[2][k+"_cov"])}, ${p[2][k+"_ok"]}/15 structures at 90% or better, width ${p[2][k+"_w"].toFixed(2)}`)}/>`+T(p[0]+(j?-11:0),p[1]+(j?4:-12),p[2].lab,{a:j?"end":"middle",f:c,c:"b"})).join("")});
+ open("c6",w,H,s);
+ $("t6").innerHTML=table(["Γ rule","Average Γ","Standard: covers","Structures ≥ 90%","Width","Outcome-model: covers","Structures ≥ 90%","Width"],R.map(r=>[r.lab,r.g.toFixed(2),p0(r.plain_cov),r.plain_ok+"/15",r.plain_w.toFixed(2),p0(r.dr_cov),r.dr_ok+"/15",r.dr_w.toFixed(2)]))}
+
+function c8(){const o=D.obd,w=W("c8"),narrow=w<560,L=narrow?100:150,Rr=58,ks=["IPW","SNIPW","DR","DM"],lo=.003,hi=.0055,X=v=>L+(v-lo)/(hi-lo)*(w-L-Rr),H=ks.length*40+66;let s="";
+ $("p8").textContent=`In the chart, the estimators saw only ${o.n_rand.toLocaleString()} uniformly random logs and predicted what Bernoulli Thompson Sampling earned (${o.clicks.toLocaleString()} clicks in ${o.n_bts.toLocaleString()} rows). The two tables use true propensities. None of the three tests could make a bound fail, so none of them validates the bounds. They do show where intervals break.`;
+ [.003,.0035,.004,.0045,.005,.0055].forEach(v=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="28" y2="${H-26}" stroke="${css('--line')}"/>`+T(X(v),H-8,v.toFixed(4),{a:"middle",c:"m num"}));
+ ks.forEach((k,i)=>{const e=o.est[k],y=52+i*40,col=k==="DM"?css('--naive'):css('--robust');s+=T(4,y+4,NAMES[k]||k);
+  s+=`<g${tipAttr(`${NAMES[k]||k}: ${e[0].toFixed(5)}${e[1]!=null?` (95% interval ${e[1].toFixed(5)} to ${e[2].toFixed(5)})`:""}; observed ${o.truth.toFixed(5)}`)}><rect x="0" y="${y-17}" width="${w}" height="34" fill="transparent"/>`+(e[1]!=null?`<line x1="${X(e[1])}" x2="${X(e[2])}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="4" opacity=".45"/>`:"")+`<circle cx="${X(e[0])}" cy="${y}" r="7" fill="${col}" stroke="${css('--panel')}" stroke-width="2"/></g>`});
+ s+=`<line x1="${X(o.truth)}" x2="${X(o.truth)}" y1="28" y2="${H-26}" stroke="${css('--truth')}" stroke-width="2.5"/>`+T(X(o.truth)+7,22,"Observed "+o.truth.toFixed(5),{c:"b"});
+ open("c8",w,H,s);const r=D.real;
+ $("t8").innerHTML=`<h3 style="font-size:16px;margin:18px 0 0">Test 2: Open Bandit logs with true propensities (truth ${r.a.truth})</h3>`+table(["Estimator","Bias","Bootstrap coverage","ESS"],r.a.rows)+`<p class="how" style="margin-top:8px">Bounds around the naive propensity: ${r.a.msm}</p>`+
+ `<h3 style="font-size:16px;margin:18px 0 0">Test 3: Random logs with a planted hidden factor (truth ${r.b.truth})</h3>`+table(["λ","Naive bias","Naive coverage","True-propensity bias","Coverage","ESS"],r.b.rows)}
+
+
+/* ---------- real data visuals ---------- */
+function c8(){const o=D.obd,r=D.real,ink=css("--ink"),mut=css("--mut"),nv=css("--naive"),rb=css("--robust"),bd=css("--bound"),line=css("--line");
+ // Test 1
+ {const w=W("r1"),narrow=w<560,L=narrow?112:190,R=narrow?70:110,ks=["IPW","SNIPW","DR","DM"],lo=.003,hi=.0055,X=v=>L+(v-lo)/(hi-lo)*(w-L-R),H=ks.length*46+70;let s="";
+  [.003,.0035,.004,.0045,.005,.0055].forEach(v=>s+=`<line x1="${X(v)}" x2="${X(v)}" y1="30" y2="${H-26}" stroke="${line}"/>`+T(X(v),H-8,v.toFixed(4),{a:"middle",c:"m num"}));
+  s+=T(w-4,22,"Miss",{a:"end",c:"m b"});
+  ks.forEach((k,i)=>{const e=o.est[k],y=56+i*46,col=k==="DM"?nv:rb,miss=(e[0]-o.truth)/o.truth;s+=T(4,y+4,NAMES[k]||k)+
+   `<g${tipAttr(`${NAMES[k]||k}: ${e[0].toFixed(5)}${e[1]!=null?` (95% interval ${e[1].toFixed(5)} to ${e[2].toFixed(5)})`:""}; observed ${o.truth.toFixed(5)}`)}><rect x="0" y="${y-20}" width="${w}" height="40" fill="transparent"/>`+(e[1]!=null?`<line x1="${X(e[1])}" x2="${X(e[2])}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="5" stroke-linecap="round" opacity=".35"/>`:"")+`<circle cx="${X(e[0])}" cy="${y}" r="8" fill="${col}" stroke="${css('--panel')}" stroke-width="2.5"/></g>`+T(w-4,y+5,(miss>=0?"+":"−")+Math.abs(miss*100).toFixed(0)+"%",{a:"end",c:"b num",f:col})});
+  s+=`<line x1="${X(o.truth)}" x2="${X(o.truth)}" y1="30" y2="${H-26}" stroke="${ink}" stroke-width="2.5"/>`+T(X(o.truth)+8,24,"Observed "+o.truth.toFixed(5),{c:"b"});
+  $("r1").innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Estimates against the observed click rate">${s}</svg>`}
+ // Test 2 waffle
+ {const w=W("r2"),cell=Math.min(15,Math.floor((w/2-30)/10)),gap=3,sz=cell*10,H=sz+130,items=[["Naive propensity",20.0,92,rb],["True propensity",1.6,76,nv]];let s="";
+  items.forEach(([lab,ess,cov,col],k)=>{const x0=k*(w/2)+8;
+   for(let q=0;q<100;q++){const gx=q%10,gy=Math.floor(q/10),on=q<Math.round(ess*1)+(ess<2?1:0)&&ess>=2?q<ess:q<Math.max(1,Math.round(ess));
+    s+=`<rect x="${x0+gx*(cell+gap)}" y="${24+gy*(cell+gap)}" width="${cell}" height="${cell}" rx="3" fill="${on?col:line}"/>`}
+   s+=T(x0,16,lab,{c:"b"})+T(x0,24+sz+gap*9+30,cov+"%",{c:"b num",f:col})+T(x0,24+sz+gap*9+50,"interval holds the truth",{c:"m"})+T(x0,24+sz+gap*9+68,ess+"% of rows do real work",{c:"m"})});
+  $("r2").innerHTML=`<svg viewBox="0 0 ${w} ${H+gap*9+6}" role="img" aria-label="Two grids of 100 squares showing effective sample size, 20 for naive propensity and about 2 for true propensity">${s.replace(/font-size:\d+px/g,"")}</svg>`;
+  $("r2").querySelectorAll("text.b.num").forEach(e=>e.style.fontSize="24px")}
+ // Test 3 line chart
+ {const w=W("r3"),L=44,R=20,H=262,lam=[0,1,2,4,8],trueC=[100,100,97,70,13],naiveC=[100,100,100,100,100],ess=["100%","55%","12%","0.25%","0.1%"],X=i=>L+30+i*(w-L-R-60)/4,Y=v=>30+(100-v)/100*170;let s="";
+  [0,50,100].forEach(v=>s+=`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/>`+T(L-8,Y(v)+4,v+"%",{a:"end",c:"m num"}));
+  s+=`<line x1="${L}" x2="${w-R}" y1="${Y(95)}" y2="${Y(95)}" stroke="${ink}" stroke-dasharray="4 4" opacity=".6"/>`+T(w-R,Y(95)+17,"95% target",{a:"end",c:"b"});
+  lam.forEach((l,i)=>s+=T(X(i),226,"λ = "+l,{a:"middle",c:"num"})+T(X(i),246,"ESS "+ess[i],{a:"middle",c:"m num"}));
+  const pl=(arr,col)=>`<polyline fill="none" stroke="${col}" stroke-width="3.5" stroke-linejoin="round" points="${arr.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`+arr.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="${col}" stroke="${css('--panel')}" stroke-width="2.5"${tipAttr(`λ = ${lam[i]}: interval holds the truth in ${v}% of runs (ESS ${ess[i]} of rows)`)}/>`).join("");
+  s+=pl(naiveC,rb)+pl(trueC,nv)+T(X(4)-12,Y(13)+5,"13%",{a:"end",c:"b num",f:nv})+T(X(0)+4,Y(100)-12,"Naive propensity",{f:rb,c:"b"})+T(X(3)-12,Y(70)+4,"True propensity",{a:"end",f:nv,c:"b"});
+  $("r3").innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Coverage against hidden factor strength">${s}</svg>`}
+ // Bounds vs value
+ {const w=W("r4"),narrow=w<560,L=narrow?60:90,R=70,rows=[["Γ = 1",.00132],["Γ = 1.5",.008],["Γ = 2",.01553],["Γ = 3",.03503]],val=.00347,mx=.04,X=v=>L+v/mx*(w-L-R),H=rows.length*44+60;let s="";
+  rows.forEach(([l,v],i)=>{const y=34+i*44;s+=T(4,y+5,l,{c:"b"})+`<rect x="${X(0)}" y="${y-12}" width="${Math.max(X(v)-X(0),3)}" height="24" rx="5" fill="${bd}"${tipAttr(`${l}: average width ${v}, against a value of ${val}`)}/>`+T(X(v)+8,y+5,(v/val).toFixed(1)+"× the value",{c:"num"})});
+  s+=`<line x1="${X(val)}" x2="${X(val)}" y1="12" y2="${H-24}" stroke="${ink}" stroke-width="2.5" stroke-dasharray="5 4"/>`+T(X(val)+6,H-6,"value being estimated, 0.0035",{c:"b"});
+  $("r4").innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Bound width against the value">${s}</svg>`}
+ $("t8").querySelectorAll(".tw").forEach(e=>e.remove());
+ $("t8").insertAdjacentHTML("beforeend",`<h4 style="margin:12px 0 0">Test 2 numbers (truth ${r.a.truth})</h4>`+table(["Estimator","Bias","Bootstrap coverage","ESS"],r.a.rows)+`<h4 style="margin:12px 0 0">Test 3 numbers (truth ${r.b.truth})</h4>`+table(["λ","Naive bias","Naive coverage","True-propensity bias","Coverage","ESS"],r.b.rows))}
+
+function c9(){const l=S.l===0?0:1,R=D.nl.filter(r=>r.lam===l),lin=R.find(r=>r.world==="Linear"&&r.model.startsWith("Ridge")),nlf=R.find(r=>r.world==="Nonlinear"&&r.model.startsWith("Grad"));
+ $("h9").textContent=`With a nonlinear world and flexible models, calibrated bounds still cover in ${nlf.ok} of ${nlf.ns} setups`;
+ $("nl").innerHTML=`<p class="cap" style="margin:0 0 4px">Hidden factor λ = ${l}${S.l!==l?" (we ran this check at 0 and 1 only)":""}. Errors are averages against the true value.</p>`+table(["World","Model","Naive error","Robust error","Bootstrap covers","Bound covers","Setups at 90%+","Bound width"],R.map(r=>[r.world,r.model,sg(r.naive),sg(r.dr),p0(r.boot),p0(r.gcal),r.ok+"/"+r.ns,r.w.toFixed(2)]))+
+ (l===1?`<p class="take">Flexible models do not shrink the robust error (${sg(nlf.dr)} against ${sg(R.find(r=>r.world==="Nonlinear"&&r.model.startsWith("Ridge")).dr)} with Ridge). The remaining error comes from the hidden factor, not from model shape. The bound covers everywhere, but at these widths it has little room to fail, so read it as a sensitivity curve.</p>`:`<p class="take">With no hidden factor, the bootstrap interval holds the truth in ${p0(nlf.boot)} of runs even in the nonlinear world, so misspecification alone did not break it.</p>`)}
+/* ---------- new page-level pieces ---------- */
+const NS_="http://www.w3.org/2000/svg";let firstRuler=true;
+function hero(){const C=cell(),n=C.est["Naive matched"].mean,d=C.est.DR.mean,tr=C.truth;
+ $("rulerCap").textContent=`Case: hidden factor ${S.l}, ${S.c} retraining cycles, ${S.n.toLocaleString()} rounds`;$("rulerGap").innerHTML=`Naive is ${sg(n-tr)} off. Robust is ${sg(d-tr)} off.`;
+ const w=Math.max(300,$("ruler").clientWidth||520),H=190,L=14,R=14,lo0=Math.min(tr,n,d),hi0=Math.max(tr,n,d),pad=(hi0-lo0)*.12||.1,lo=lo0-pad,hi=hi0+pad,X=v=>L+(v-lo)/(hi-lo)*(w-L-R);
+ let s=`<line x1="${L}" x2="${w-R}" y1="104" y2="104" stroke="#3a4766" stroke-width="2"/>`;
+ for(let i=0;i<=10;i++){const x=L+i*(w-L-R)/10;s+=`<line x1="${x}" x2="${x}" y1="${i%5?100:96}" y2="${i%5?108:112}" stroke="#3a4766"/>`}
+ const mk=(v,col,lab,y,above)=>`<g class="mk" data-x="${X(v)}" style="transform:translateX(${firstRuler?X(tr):X(v)}px)"><line x1="0" x2="0" y1="${above?y+16:96}" y2="${above?112:y-14}" stroke="${col}" stroke-width="2"/><circle cx="0" cy="104" r="8" fill="${col}" stroke="#131c33" stroke-width="3"/><text x="0" y="${y}" text-anchor="middle" class="b" fill="${col}" style="fill:${col};font-size:15px">${lab}</text></g>`;
+ s+=mk(tr,"#f4f5f8","Truth "+tr.toFixed(2),58,true)+mk(n,"#e8772a","Naive "+n.toFixed(2),150,false)+mk(d,"#6c92f5","Robust "+d.toFixed(2),30,true);
+ $("ruler").innerHTML=`<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="A number line: truth ${tr.toFixed(2)}, naive ${n.toFixed(2)}, doubly robust ${d.toFixed(2)}">${s}</svg>`;
+ if(firstRuler){firstRuler=false;requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll("#ruler .mk").forEach(g=>g.style.transform=`translateX(${g.dataset.x}px)`)))}
+ const dec=D.decision[`${S.l}|${S.c}`];
+ $("stats").innerHTML=[[sg(n-tr),"naive error in this case"],[sg(d-tr),"doubly robust error"],["15 of 15","random setups where calibrated Γ covered"],["12.4M","real Open Bandit rows checked"]].map(([a,b])=>`<div class="stat"><b class="num">${a}</b><span>${b}</span></div>`).join("");
+ $("verdict").innerHTML=`<div class="row"><span>True value</span><b>${tr.toFixed(2)}</b></div><div class="row"><span style="color:var(--naive)">Naive says</span><b>${n.toFixed(2)}</b></div><div class="row"><span style="color:var(--robust)">Robust says</span><b>${d.toFixed(2)}</b></div><div class="call">Right call<strong>${dec.true_deploy>.5?"Deploy":"Keep the old policy"}</strong>naive right ${p0(dec.naive_ok)}, robust right ${p0(dec.dr_ok)}</div>`;
+ // illustrations
+ const ink=css("--ink"),mut=css("--mut"),nv=css("--naive"),rb=css("--robust"),line=css("--line");
+ let a="",b2="",c="";
+ for(let i=0;i<5;i++){const y=22+i*30;a+=`<circle cx="30" cy="${y}" r="8" fill="${mut}"/>`;a+=`<line x1="44" y1="${y}" x2="${i%2?236:150}" y2="${i%2?56+i*8:60+i*8}" stroke="${line}" stroke-width="2"/>`}
+ [[60,"A"],[100,"B"],[140,"C"]].forEach(([y,l])=>{a+=`<rect x="240" y="${y-16}" width="44" height="32" rx="8" fill="none" stroke="${ink}" stroke-width="2"/><text x="262" y="${y+5}" text-anchor="middle" class="b">${l}</text>`});
+ b2=a+`<path d="M110 14c-20 0-26 22-8 26 2 14 26 16 34 4 18 6 30-14 14-24-6-14-26-12-40-6z" fill="${nv}" opacity=".18" stroke="${nv}" stroke-width="2" stroke-dasharray="5 4"/><text x="124" y="30" text-anchor="middle" class="b" style="fill:${nv}">hidden</text>`;
+ const vals=[["Naive",n,nv],["Robust",d,rb],["Truth",tr,ink]],mx=Math.max(...vals.map(v=>Math.abs(v[1])),.01);
+ vals.forEach(([l,v,col],i)=>{const h=Math.max(Math.abs(v)/mx*104,3),x=40+i*88;c+=`<rect x="${x}" y="${132-h}" width="56" height="${h}" rx="8" fill="${col}"/><text x="${x+28}" y="${124-h}" text-anchor="middle" class="b num">${v.toFixed(2)}</text><text x="${x+28}" y="154" text-anchor="middle" class="m">${l}</text>`});
+ $("i1").innerHTML=a;$("i2").innerHTML=b2;$("i3").innerHTML=c}
+
+function c7(){const R=D.ess,mn=Math.log10(.05),mx=Math.log10(100),P=v=>(Math.log10(Math.max(v,.05))-mn)/(mx-mn)*100,z=(lo,hi,col,op)=>`<i style="width:${P(hi)-P(lo)}%;background:${col};opacity:${op}"></i>`;
+ $("k7").innerHTML=R.map(r=>{const v=parseFloat(r.frac),good=r.v==="OK";return `<div class="gauge"><div class="gl">${r.n}<br><small style="color:var(--mut)">${good?"Fine.":"Do not trust the intervals."}</small></div><div class="gtrack" style="margin-top:6px">${z(.05,2,css("--naive"),.55)}${z(2,10,css("--mut"),.35)}${z(10,100,css("--bound"),.55)}<span class="gmark" style="left:${P(v)}%"></span></div><b class="num" style="color:var(${good?"--bound":"--naive"})">${r.frac}</b></div>`}).join("")+`<p class="cap" style="margin-top:6px">Scale is logarithmic, from 0.05% to 100% of logged rows.</p>`}
+
+const tipEl=$("tip");document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest("[data-tip]");if(t){tipEl.textContent=t.dataset.tip;tipEl.style.opacity=1;tipEl.style.left=Math.min(e.clientX+14,innerWidth-300)+"px";tipEl.style.top=(e.clientY+16)+"px"}else tipEl.style.opacity=0});
+const DRAW={p1:c1,p2:c2,p3:c3,p4:c4,q1:abl,q2:c6,q3:c7,q4:c9};
+function vis(id){const e=$(id);return e&&e.classList.contains("on")}
+function drawVisible(){hero();Object.entries(DRAW).forEach(([id,f])=>{if(vis(id))f()});if(vis("p1")||true){}}
+function tabs(id){const bar=$(id);bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{bar.querySelectorAll("button").forEach(x=>{const on=x===b;x.setAttribute("aria-selected",on);$(x.dataset.p).classList.toggle("on",on)});drawVisible()})}
+function render(){seg("sl",LAM,"l");seg("sc",CYC,"c");seg("sn",NS,"n",v=>v.toLocaleString());c8();drawVisible()}
+function setTheme(dark){document.documentElement.dataset.theme=dark?"dark":"light";$("theme").textContent=dark?"Light":"Dark";render()}
+$("theme").onclick=()=>setTheme(document.documentElement.dataset.theme!=="dark");
+tabs("tabs1");tabs("tabs2");
+// h5 and c8 need data even when panes hidden
+document.addEventListener("DOMContentLoaded",()=>{});
+render();let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{firstRuler=false;render()},120)});
+</script></body></html>
